@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: barbershop-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: barbershop.sys
+      POSTGRES_USER: ${DATABASE_USERNAME:-barbershop}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-barbershop123}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - barbershop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME:-barbershop} -d ${POSTGRES_DB:-barbershop.sys}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: barbershop-api
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:postgresql://postgres:5432/barbershop.sys
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-barbershop}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-barbershop123}
+      JWT_SECRET: ${JWT_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - barbershop-network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  barbershop-network:
+    driver: bridge
